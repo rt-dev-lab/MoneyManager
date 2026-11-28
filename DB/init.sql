@@ -63,10 +63,10 @@ INSERT INTO `category_income` (`id`, `Name`) VALUES
 -- --------------------------------------------------------
 
 --
--- Table structure for table `expose`
+-- Table structure for table `expense`
 --
 
-CREATE TABLE `expose` (
+CREATE TABLE `expense` (
   `id` int NOT NULL,
   `note` varchar(45) DEFAULT NULL,
   `sum` decimal(12,2) NOT NULL,
@@ -105,9 +105,9 @@ ALTER TABLE `category_income`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indexes for table `expose`
+-- Indexes for table `expense`
 --
-ALTER TABLE `expose`
+ALTER TABLE `expense`
   ADD PRIMARY KEY (`id`),
   ADD KEY `category_expense_key` (`category_expense_key`);
 
@@ -135,9 +135,9 @@ ALTER TABLE `category_income`
   MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
--- AUTO_INCREMENT for table `expose`
+-- AUTO_INCREMENT for table `expense`
 --
-ALTER TABLE `expose`
+ALTER TABLE `expense`
   MODIFY `id` int NOT NULL AUTO_INCREMENT;
 
 --
@@ -151,10 +151,10 @@ ALTER TABLE `income`
 --
 
 --
--- Constraints for table `expose`
+-- Constraints for table `expense`
 --
-ALTER TABLE `expose`
-  ADD CONSTRAINT `expose_ibfk_1` FOREIGN KEY (`category_expense_key`) REFERENCES `category_expense` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE `expense`
+  ADD CONSTRAINT `expense_ibfk_1` FOREIGN KEY (`category_expense_key`) REFERENCES `category_expense` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
 -- Constraints for table `income`
