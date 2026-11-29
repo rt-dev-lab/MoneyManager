@@ -2,11 +2,14 @@ package com.moneymanager.MM_API.controller;
 
 import com.moneymanager.MM_API.entity.Expense;
 import com.moneymanager.MM_API.repository.ExpenseRepository;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.time.LocalDate;
 
 
 @RestController 
@@ -19,8 +22,20 @@ public class ExpenseController {
     }
 
     @GetMapping
-    public List<Expense> getAll() {
-        return repository.findAll();
+    public List<Expense> getAll(
+        @RequestParam (required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+        @RequestParam (required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        if (startDate == null && endDate == null)
+            return repository.findAll();
+
+        if (startDate == null)
+            return repository.findByDateLessThanEqual(endDate);
+
+        if (endDate == null)
+            return repository.findByDateGreaterThanEqual(startDate);
+
+        return repository.findByDateBetween(startDate, endDate);
     }
 
     @GetMapping("/{id}")
