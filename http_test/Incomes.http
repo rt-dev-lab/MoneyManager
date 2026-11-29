@@ -1,0 +1,89 @@
+@baseUrl = http://localhost:8080/api/incomes
+//@baseUrl = http://localhost:8080/api/expenses
+
+### 1. Get all incomes (no filter)
+GET {{baseUrl}}
+
+### 2. Get a single income by ID
+GET {{baseUrl}}/4
+
+### 2. Get incomes up to endDate (e.g., everything until end of 2022)
+GET {{baseUrl}}?endDate=2022-12-31
+
+### 3. Get incomes from startDate onward (e.g., everything from 2024)
+GET {{baseUrl}}?startDate=2024-01-01
+
+### 4. Get incomes within a date range
+GET {{baseUrl}}?startDate=2026-01-01&endDate=2026-12-31
+
+
+
+
+
+### 5. Create a new income (expect 201 Created)
+# @name createIncome
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "note": "Monthly Salary",
+  "sum": 3200.00,
+  "date": "2026-11-29",
+  "categoryIncome": {
+    "id": 1
+  }
+}
+
+### 6. Create a new income (expect 201 Created)
+# @name createIncome
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "note": "Monthly Salary",
+  "sum": 3200.00,
+  "date": "2024-11-29",
+  "categoryIncome": {
+    "id": 1
+  }
+}
+
+### 7. Create a new income (expect 201 Created)
+# @name createIncome
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "note": "Monthly Salary",
+  "sum": 3200.00,
+  "date": "2020-11-29",
+  "categoryIncome": {
+    "id": 1
+  }
+}
+
+
+
+
+
+### 8. Update an existing income by ID (expect 200 OK)
+PUT {{baseUrl}}/1
+Content-Type: application/json
+
+{
+  "note": "Monthly Salary (Updated)",
+  "sum": 3400.00,
+  "date": "2024-11-29",
+  "categoryIncome": {
+    "id": 1
+  }
+}
+
+### 9. Delete a single income by ID (expect 204 No Content)
+DELETE {{baseUrl}}/1
+
+### 10. Delete multiple incomes by ID list (expect 204 No Content)
+DELETE {{baseUrl}}/batch
+Content-Type: application/json
+
+[2, 3, 4]
