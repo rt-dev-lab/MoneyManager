@@ -34,6 +34,35 @@ services:
       db:
         condition: service_healthy
 
+  api:
+    build:
+      context: ./BackendAPI
+      dockerfile_inline: |
+        FROM eclipse-temurin:25-jdk AS build
+        WORKDIR /app
+        COPY .mvn/ .mvn
+        COPY mvnw pom.xml ./
+        RUN chmod +x mvnw && ./mvnw dependency:go-offline
+        COPY src ./src
+        RUN ./mvnw package -DskipTests
+
+        FROM eclipse-temurin:25-jre
+        WORKDIR /app
+        COPY --from=build /app/target/*.jar app.jar
+        EXPOSE 8080
+        ENTRYPOINT ["java", "-jar", "app.jar"]
+    container_name: api_container
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE}?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db_data: 
   
