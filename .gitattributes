@@ -1,1 +1,1 @@
-Frontend/*.py linguist-detectable=true
+Frontend/app.py linguist-language=Python linguist-documentation=false linguist-generated=false linguist-vendored=false
