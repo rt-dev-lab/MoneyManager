@@ -397,6 +397,7 @@ with tab2:
 with tab3:
     st.header("Stats")
     st.write("This is the Stats tab.")
+    st.write("test")
 
 
 
