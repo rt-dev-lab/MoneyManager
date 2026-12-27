@@ -96,6 +96,7 @@ def removeIncomeCategory(id):
     return None
 
 
+# =====================================================================
 
 def getExpensesDF():
     expenses = requests.get(f"{API_BASE_URL}/api/expenses", timeout=10)
@@ -104,9 +105,8 @@ def getExpensesDF():
 
     if expenses_json:
         df_E = pd.json_normalize(expenses_json)
-        df_E.insert(0, "Select", False)
 
-        keep_cols = ["id","date", "note", "sum", "categoryExpense.name", "Select"]
+        keep_cols = ["id", "date", "note", "sum", "categoryExpense.name"]
         existing_cols = [c for c in keep_cols if c in df_E.columns]
 
         df_E = df_E[existing_cols].rename(
@@ -119,7 +119,9 @@ def getExpensesDF():
         )
         return df_E
     else:
-        return pd.DataFrame()  # Return an empty DataFrame if no data is available
+        col = ["id", "Datum", "Notiz", "Betrag", "Kategorie"]
+        return pd.DataFrame(columns=col)
+
 def getExpensesCategoryDF():
     expensesCategory = requests.get(f"{API_BASE_URL}/api/expense-categories", timeout=10)
     expensesCategory.raise_for_status()
@@ -127,29 +129,59 @@ def getExpensesCategoryDF():
 
     if expensesCategory_json:
         df_EC = pd.json_normalize(expensesCategory_json)
-        df_EC.insert(0, "Select", False)
 
-        keep_cols = ["name", "Select"]
+        keep_cols = ["id", "name"]
         existing_cols = [c for c in keep_cols if c in df_EC.columns]
 
         df_EC = df_EC[existing_cols].rename(columns={"name": "Kategorie"})
         return df_EC
     else:
-        return pd.DataFrame()  # Return an empty DataFrame if no data is available
+        col = ["id", "Kategorie"]
+        return pd.DataFrame(columns=col)
 
+def addExpense(date, note, sum, category_id):
+    payload = {
+        "date": date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date),
+        "note": note or "",
+        "sum": float(sum),
+        "categoryExpense": {"id": int(category_id)},
+    }
+    response = requests.post(f"{API_BASE_URL}/api/expenses", json=payload, timeout=10)
+    response.raise_for_status()
+    return response.json()
 
+def editExpense(id, date, note, sum, category_id):
+    payload = {
+        "date": date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date),
+        "note": note or "",
+        "sum": float(sum),
+        "categoryExpense": {"id": int(category_id)},
+    }
+    response = requests.put(f"{API_BASE_URL}/api/expenses/{id}", json=payload, timeout=10)
+    response.raise_for_status()
+    return response.json()
 
-expenses = requests.get(f"{API_BASE_URL}/api/expenses", timeout=10)
-expenses.raise_for_status()
-expenses_json = expenses.json()
+def removeExpense(id):
+    response = requests.delete(f"{API_BASE_URL}/api/expenses/{id}", timeout=10)
+    response.raise_for_status()
+    if response.content:
+        return response.json()
+    return None
 
-expensesCategory = requests.get(f"{API_BASE_URL}/api/expense-categories", timeout=10)
-expensesCategory.raise_for_status()
-expensesCategory_json = expensesCategory.json()
+def addExpenseCategory(name):
+    payload = {"name": name}
+    response = requests.post(f"{API_BASE_URL}/api/expense-categories", json=payload, timeout=10)
+    response.raise_for_status()
+    return response.json()
 
+def removeExpenseCategory(id):
+    response = requests.delete(f"{API_BASE_URL}/api/expense-categories/{id}", timeout=10)
+    response.raise_for_status()
+    if response.content:
+        return response.json()
+    return None
 
-
-
+# =====================================================================
 
 
 
@@ -267,41 +299,91 @@ with tab1:
 # =====================================================================
 
 with tab2:
-    st.header("Expenses")
-
     # Anzeige der Expenses in DF table
     # ====================================================================
-    if expenses_json:
-        df = pd.json_normalize(expenses_json)
+    st.header("Expenses")
+    df_E = getExpensesDF()
+    st.dataframe(df_E, use_container_width=True)
 
-        keep_cols = ["date", "note", "sum", "categoryExpense.name"]
-        existing_cols = [c for c in keep_cols if c in df.columns]
-
-        df = df[existing_cols].rename(
-            columns={
-                "date": "Datum",
-                "note": "Notiz",
-                "sum": "Betrag",
-                "categoryExpense.name": "Kategorie",
-            }
-        )
-        st.dataframe(df, use_container_width=True)
-    else:
-        st.info("Keine Einträge vorhanden.")
-
-
-
-    # Anzeige der Expense Kategorien kompakt im Expander
+    # Anzeige der Expenses Categry in DF table
     # ====================================================================
     st.subheader("Expense Categorys")
-    if expensesCategory_json:
-        df = pd.json_normalize(expensesCategory_json)
-        keep_cols = ["name"]
-        existing_cols = [c for c in keep_cols if c in df.columns]
-        df = df[existing_cols].rename(columns={"name": "Kategorie"})
-        st.dataframe(df, use_container_width=True)
+    df_EC = getExpensesCategoryDF()
+    st.dataframe(df_EC, use_container_width=True)
+    st.divider()
 
 
+    # Add / Edit Expenses
+    # ====================================================================
+    st.subheader("Edit Expense / Add New Expense")
+    select_expense_to_edit = st.selectbox("Select Expense to Edit", options=df_E["id"].tolist())
+    col1, col2, col3, col4 = st.columns([0.25, 0.25, 0.25, 0.25], vertical_alignment="bottom")
+    with col1:
+        edit_expense_date = st.date_input("Edit Expense Date")
+    with col2:
+        edit_expense_note = st.text_input("Edit Expense Note")
+    with col3:
+        edit_expense_sum = st.number_input("Edit Expense Sum", min_value=0.0, step=0.01, format="%.2f")
+    with col4:
+        edit_expense_category = st.selectbox("Edit Expense Category", options=df_EC["Kategorie"].tolist())
+
+    col1, col2 = st.columns([0.5, 0.5], vertical_alignment="bottom")
+    with col1:
+        add_expense_button = st.button("Add Expense")
+    with col2:
+        edit_expense_button = st.button("Edit Expense")
+
+    # Add Expense btn
+    if add_expense_button:
+        category_id = df_EC.loc[df_EC["Kategorie"] == edit_expense_category, "id"].iloc[0]
+        addExpense(edit_expense_date, edit_expense_note, edit_expense_sum, category_id)
+        st.rerun()
+
+    # Edit Expense btn
+    if edit_expense_button:
+        category_id = df_EC.loc[df_EC["Kategorie"] == edit_expense_category, "id"].iloc[0]
+        editExpense(select_expense_to_edit, edit_expense_date, edit_expense_note, edit_expense_sum, category_id)
+        st.rerun()
+
+    st.divider()
+
+    # Remove Expense
+    # ====================================================================
+    st.subheader("Remove Expense")
+    col1, col2 = st.columns([0.75, 0.11], vertical_alignment="bottom")
+    with col1:
+        select_expense_id = st.selectbox("Remove by Expense ID", options=df_E["id"].tolist())
+    with col2:
+        remove_expense_button = st.button("Remove", key="remove_expense_btn")
+
+    # Add Expense btn
+    if remove_expense_button:
+        removeExpense(select_expense_id)
+        st.rerun()
+
+    st.divider()
+
+    # Add / Remove Expense Category
+    # ====================================================================
+    st.subheader("Category Management")
+    col1, col2 = st.columns([0.5, 0.5], vertical_alignment="bottom")
+    with col1:
+        expenseCategoryName = st.text_input("Add Category", key="add_expense_cat_input")
+        create_expense_category_button = st.button("Add Category", key="add_expense_cat_btn")
+    with col2:
+        select_expense_category = st.selectbox("Remove Category", options=df_EC["Kategorie"].tolist(), key="rm_expense_cat_select")
+        remove_expense_category_button = st.button("Remove", key="rm_expense_cat_btn")
+
+    # Add Expense Category btn
+    if create_expense_category_button:
+        addExpenseCategory(expenseCategoryName)
+        st.rerun()
+
+    # Remove Expense Category btn
+    if remove_expense_category_button:
+        category_id = df_EC.loc[df_EC["Kategorie"] == select_expense_category, "id"].iloc[0]
+        removeExpenseCategory(category_id)
+        st.rerun()
 
 
 
