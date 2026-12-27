@@ -17,12 +17,10 @@ def getIncomesDF():
 
     if incomes_json:
         df_I = pd.json_normalize(incomes_json)
-        df_I.insert(0, "Select", False)
 
-        keep_cols = ["id","date", "note", "sum", "categoryIncome.name", "Select"]
+        keep_cols = ["id","date", "note", "sum", "categoryIncome.name"]
         existing_cols = [c for c in keep_cols if c in df_I.columns]
         
-
         df_I = df_I[existing_cols].rename(
             columns={
                 "date": "Datum",
@@ -33,7 +31,9 @@ def getIncomesDF():
         )
         return df_I
     else:
-        return pd.DataFrame()  # Return an empty DataFrame if no data is available
+        col = ["id", "Datum", "Notiz", "Betrag", "Kategorie"]
+        return pd.DataFrame(columns=col)  # Return an empty DataFrame if no data is available
+
 def getIncomesCategoryDF():
     incomesCategory = requests.get(f"{API_BASE_URL}/api/income-categories", timeout=10)
     incomesCategory.raise_for_status()
@@ -41,15 +41,60 @@ def getIncomesCategoryDF():
 
     if incomesCategory_json:
         df_IC = pd.json_normalize(incomesCategory_json)
-        df_IC.insert(0, "Select", False)
 
-        keep_cols = ["name", "Select"]
+        keep_cols = ["id", "name"]
         existing_cols = [c for c in keep_cols if c in df_IC.columns]
 
         df_IC = df_IC[existing_cols].rename(columns={"name": "Kategorie"})
         return df_IC
     else:
-        return pd.DataFrame()  # Return an empty DataFrame if no data is available
+        col = ["id", "Kategorie"]
+        return pd.DataFrame(columns=col)  # Return an empty DataFrame if no data is available
+
+def addIncome(date, note, sum, category_id):
+    json = {
+        "date": date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date),
+        "note": note or "",
+        "sum": float(sum),
+        "categoryIncome": {"id": int(category_id)},
+    }
+    response = requests.post(f"{API_BASE_URL}/api/incomes", json=json, timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+def editIncome(id, date, note, sum, category_id):
+    json = {
+            "date": date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date),
+            "note": note or "",
+            "sum": float(sum),
+            "categoryIncome": {"id": int(category_id)},
+        }
+    response = requests.put(f"{API_BASE_URL}/api/incomes/{id}", json=json, timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+def removeIncome(id):
+    response = requests.delete(f"{API_BASE_URL}/api/incomes/{id}", timeout=10)
+    response.raise_for_status()
+    if response.content:
+        return response.json()
+    return None
+
+def addIncomeCategory(name):
+    json = {
+            "name": name
+        }
+    response = requests.post(f"{API_BASE_URL}/api/income-categories", json=json, timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+def removeIncomeCategory(id):
+    response = requests.delete(f"{API_BASE_URL}/api/income-categories/{id}", timeout=10)
+    response.raise_for_status()
+    if response.content:
+        return response.json()
+    return None
+
 
 
 def getExpensesDF():
@@ -115,102 +160,94 @@ tab1, tab2, tab3 = st.tabs(["Incomes", "Expenses", "Stats"])
 # =====================================================================
 
 with tab1:
-    st.header("Incomes")
-
     # Anzeige der Incomes in DF table
     # ====================================================================
-    
+    st.header("Incomes")    
     df_I = getIncomesDF()
-    
-    edited_incomes = st.data_editor(
-        df_I,
-        use_container_width=True,
-        hide_index=True,
-        disabled=[col for col in df_I.columns if col != "Select"],
-        column_config={
-            "Select": st.column_config.CheckboxColumn(
-                "Select",
-                default=False,
-            )
-        },
-        key="incomes_table_editor",
-    )
-
-    selected_incomes = edited_incomes[edited_incomes["Select"]]
-    if not selected_incomes.empty:
-        st.caption(f"{len(selected_incomes)} Eintrag/Einträge ausgewählt.")
-    
-
-
-
-
+    st.dataframe(df_I, use_container_width=True)
 
 
     # Anzeige der Income Kategorien in DF table
     # ====================================================================
     st.subheader("Income Categorys")
-
-
     df_IC = getIncomesCategoryDF()
-    
-    
     st.dataframe(df_IC, use_container_width=True)
-    
     st.divider()
 
-
+    # Add / Edit Income
+    # ====================================================================
     st.subheader("Edit Income / Add New Income")
-    st.selectbox("Select Income to Edit", options=df_I["id"].tolist(), key="select_income_to_edit")
+    select_income_to_edit = st.selectbox("Select Income to Edit", options=df_I["id"].tolist())
     col1, col2, col3, col4 = st.columns([0.25, 0.25, 0.25, 0.25], vertical_alignment="bottom")
     with col1:
-        st.date_input("Edit Income Date", key="edit_income_date")
+        edit_income_date = st.date_input("Edit Income Date")
     with col2:
-        st.text_input("Edit Income Note", key="edit_income_note")
+        edit_income_note = st.text_input("Edit Income Note")
     with col3:
-        st.number_input("Edit Income Sum", key="edit_income_sum")
+        edit_income_sum = st.number_input("Edit Income Sum", min_value=0.0, step=0.01, format="%.2f")
     with col4:
-        st.selectbox("Edit Income Category", options=df_IC["Kategorie"].tolist(), key="edit_income_category")
+        edit_income_category = st.selectbox("Edit Income Category", options=df_IC["Kategorie"].tolist())
 
     col1, col2 = st.columns([0.5, 0.5], vertical_alignment="bottom")
     with col1:
-        st.button("Add Income", key="add_income_button")
+        add_income_button = st.button("Add Income")
     with col2:
-        st.button("Edit Income", key="edit_income_button")
-            
+        edit_income_button = st.button("Edit Income")
 
+    # Add Income Btn
+    if add_income_button:
+        category_id = df_IC.loc[df_IC["Kategorie"] == edit_income_category, "id"].iloc[0]
+        addIncome(edit_income_date, edit_income_note, edit_income_sum, category_id)
+        st.rerun()
 
+    # Edit Income Btn
+    if edit_income_button:
+        category_id = df_IC.loc[df_IC["Kategorie"] == edit_income_category, "id"].iloc[0]
+        editIncome(select_income_to_edit, edit_income_date, edit_income_note, edit_income_sum, category_id)
+        st.rerun()
 
     st.divider()
+
+    # Remove Income
+    # ====================================================================
     st.subheader("Remove Income")
     
-    col1, col2, col3 = st.columns([0.5, 0.25, 0.25], vertical_alignment="bottom")
+    col1, col2 = st.columns([0.75, 0.11], vertical_alignment="bottom")
     
     with col1:
-        st.selectbox("Remove by Income ID", options=df_I["id"].tolist(), key="select_income_id")
+        select_income_id = st.selectbox("Remove by Income ID", options=df_I["id"].tolist())
     with col2:
-        st.button("Remove", key="remove_income_button")
-                
-    with col3:
-        st.button("Remove Selected", key="remove_selected_income_button")
+        remove_income_button = st.button("Remove", key= "1")
 
+    # Remove Income Btn
+    if remove_income_button:
+        removeIncome(select_income_id)
+        st.rerun()
+                
     st.divider()
 
-
+    # Add / Remove Income Category
+    # ====================================================================
     st.subheader("Category Management")
     col1, col2 = st.columns([0.5, 0.5],vertical_alignment="bottom")
     with col1:
-        incomeCategoryName = st.text_input("Add Category", key="new_income_category_name")
-        st.button("Add Category", key="create_income_category_button")
+        incomeCategoryName = st.text_input("Add Category")
+        create_income_category_button = st.button("Add Category")
     with col2:
-        st.selectbox("Remove Category", options=df_IC["Kategorie"].tolist(), key="select_income_category")
-        col1, col2 = st.columns([0.5, 0.5],vertical_alignment="bottom")
-        with col1:
-            st.button("Remove", key="remove_income_category_button")
-        with col2:
-            st.button("Remove Selected", key="remove_selected_income_category_button")
+        select_income_category = st.selectbox("Remove Category", options=df_IC["Kategorie"].tolist())
+        remove_income_category_button = st.button("Remove")
     
-    
-       
+
+    # Add Income Category Btn
+    if create_income_category_button: 
+        addIncomeCategory(incomeCategoryName)
+        st.rerun()
+
+    # Remove Income Category Btn
+    if remove_income_category_button:
+        category_id = df_IC.loc[df_IC["Kategorie"] == select_income_category, "id"].iloc[0]
+        removeIncomeCategory(category_id)
+        st.rerun()
 
 
 
