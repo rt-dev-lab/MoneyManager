@@ -2,6 +2,7 @@ import os
 import requests
 import streamlit as st
 import pandas as pd
+import plotly.express as px
 
 
 
@@ -396,16 +397,136 @@ with tab2:
 # =====================================================================
 with tab3:
     st.header("Stats")
-    st.write("This is the Stats tab.")
-    st.write("test")
+    df_i = getIncomesDF().assign(Typ="Incomes")
+    df_e = getExpensesDF().assign(Typ="Expenses")
+    df = pd.concat([df_i, df_e], ignore_index=True).copy()
+
+    if df.empty:
+        st.info("No data")
+    else:
+        betrag = pd.to_numeric(df["Betrag"], errors="coerce").fillna(0.0).astype("float64")
+        datum = pd.to_datetime(df["Datum"], errors="coerce")
+        df = df.assign(Betrag=betrag, Datum_dt=datum).dropna(subset=["Datum_dt"])
+
+        if df.empty:
+            st.info("No entries with a valid date")
+        else:
+            min_d = df["Datum_dt"].min().date()
+            max_d = df["Datum_dt"].max().date()
+
+            col_start, col_end = st.columns([0.5, 0.5], vertical_alignment="bottom")
+
+            with col_start:
+                start_date = st.date_input(
+                    "From date",
+                    value=min_d,
+                    min_value=min_d,
+                    max_value=max_d,
+                    key="stats_start_date",
+                )
+
+            with col_end:
+                end_date = st.date_input(
+                    "To date",
+                    value=max_d,
+                    min_value=min_d,
+                    max_value=max_d,
+                    key="stats_end_date",
+                )
+
+            if start_date > end_date:
+                st.warning("Start date is after end date – please adjust.")
+                st.stop()
+
+            mask = (df["Datum_dt"].dt.date >= start_date) & (df["Datum_dt"].dt.date <= end_date)
+            df_f = df.loc[mask].copy()
+
+            if df_f.empty:
+                st.info("No entries in the selected period.")
+            else:
+                # 1. Vertical bar chart: Incomes vs. Expenses per month
+                df_f["Monat"] = df_f["Datum_dt"].dt.strftime("%Y-%m")
+                monthly = df_f.groupby(["Monat", "Typ"], as_index=False)["Betrag"].sum()
+
+                fig_bar = px.bar(
+                    monthly,
+                    x="Monat",
+                    y="Betrag",
+                    color="Typ",
+                    barmode="group",
+                    title="Incomes vs. Expenses per Month",
+                    labels={"Monat": "Month", "Betrag": "Amount", "Typ": ""},
+                    color_discrete_map={
+                        "Incomes": "#2ecc71",
+                        "Expenses": "#e74c3c",
+                    },
+                )
+                st.plotly_chart(fig_bar, width="stretch")
+
+                st.divider()
+
+                # 2. Two donut charts by category
+                col_l, col_r = st.columns(2)
+
+                with col_l:
+                    df_i_f = df_f[df_f["Typ"] == "Incomes"].copy()
+                    df_i_f["Kategorie"] = df_i_f["Kategorie"].fillna("Uncategorized")
+                    df_i_cat = df_i_f.groupby("Kategorie", as_index=False)["Betrag"].sum()
+                    if df_i_cat["Betrag"].sum() > 0:
+                        fig_i = px.pie(
+                            df_i_cat,
+                            names="Kategorie",
+                            values="Betrag",
+                            hole=0.45,
+                            title="Incomes by Category",
+                        )
+                        st.plotly_chart(fig_i, width="stretch")
+                    else:
+                        st.info("No incomes in the selected period.")
+
+                with col_r:
+                    df_e_f = df_f[df_f["Typ"] == "Expenses"].copy()
+                    df_e_f["Kategorie"] = df_e_f["Kategorie"].fillna("Uncategorized")
+                    df_e_cat = df_e_f.groupby("Kategorie", as_index=False)["Betrag"].sum()
+                    if df_e_cat["Betrag"].sum() > 0:
+                        fig_e = px.pie(
+                            df_e_cat,
+                            names="Kategorie",
+                            values="Betrag",
+                            hole=0.45,
+                            title="Expenses by Category",
+                        )
+                        st.plotly_chart(fig_e, width="stretch")
+                    else:
+                        st.info("No expenses in the selected period.")
+
+                st.divider()
+
+                # 3. Line chart: Incomes vs. Expenses per month
+                monthly_line = (
+                    df_f.groupby(["Monat", "Typ"], as_index=False)["Betrag"]
+                    .sum()
+                    .sort_values("Monat")
+                )
+
+                fig_line = px.line(
+                    monthly_line,
+                    x="Monat",
+                    y="Betrag",
+                    color="Typ",
+                    markers=True,
+                    title="Trend: Incomes vs. Expenses per Month",
+                    labels={"Monat": "Month", "Betrag": "Amount", "Typ": ""},
+                    color_discrete_map={
+                        "Incomes": "#2ecc71",
+                        "Expenses": "#e74c3c",
+                    },
+                )
+                fig_line.update_layout(hovermode="x unified")
+                st.plotly_chart(fig_line, width="stretch")
 
 
 
 
 
 
-
-
-with st.sidebar:
-    st.header("Filter Options")
-    st.tabs(["Incomes", "Expenses"])
